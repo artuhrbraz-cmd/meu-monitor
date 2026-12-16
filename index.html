@@ -6,79 +6,61 @@
     <title>Monitor</title>
     <style>
         body { margin: 0; overflow: hidden; background: #000; }
-        /* Vídeo invisível para forçar o renderização no Android */
-        #localVideo { 
-            position: absolute; top: -9999px; left: -9999px; width: 1px; height: 1px; opacity: 0; 
-        }
-        #overlay { 
+        
+        /* Hack: Div preta gigante para cobrir a interface do navegador */
+        #cover { 
             position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
-            z-index: 9999; cursor: pointer; display: flex; justify-content: center; align-items: center;
-            background: rgba(0,0,0,0.5); transition: opacity 0.5s;
+            z-index: 9999; background: black; cursor: pointer;
+            display: flex; justify-content: center; align-items: center;
         }
-        #tap-msg { color: white; font-family: sans-serif; font-size: 16px; text-align: center; }
+        #tap-msg { color: white; font-family: sans-serif; font-size: 14px; text-align: center; }
+        
+        /* Vídeo local invisível mas ativo */
+        #localVideo { position: absolute; top: -9999px; left: -9999px; width: 1px; height: 1px; }
     </style>
 </head>
 <body>
-    <!-- Elemento local para espelhar -->
+    <div id="cover"><span id="tap-msg">Toque para iniciar</span></div>
     <video id="localVideo" autoplay playsinline muted></video>
-    
-    <div id="overlay">
-        <span id="tap-msg">Toque aqui para iniciar o monitoramento</span>
-    </div>
 
     <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
     <script>
-        const config = {
-            iceServers: [
-                { urls: 'stun:stun.l.google.com:19302' },
-                { urls: 'stun:global.stun.twilio.com:3478' }
-            ]
-        };
-
+        const config = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
         let peer = null;
         let stream = null;
-        const overlay = document.getElementById('overlay');
+        const cover = document.getElementById('cover');
         const tapMsg = document.getElementById('tap-msg');
         const localVideo = document.getElementById('localVideo');
 
-        // Função principal
         async function startMonitoring() {
             if(stream) return;
-
+            
             try {
-                // 1. Captura a TELA
+                // Captura a tela
                 stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
                 
-                // Força o espelhamento jogando o stream no vídeo local
+                // Ativa o vídeo local para forçar o render
                 localVideo.srcObject = stream;
                 
-                // Esconde o overlay para dar lugar à tela cheia
-                overlay.style.opacity = '0';
-                setTimeout(() => overlay.style.display = 'none', 500);
+                // Remove a cobertura para ver a tela cheia
+                cover.style.opacity = '0';
+                setTimeout(() => cover.style.display = 'none', 500);
 
                 initPeer(stream);
             } catch (err) {
-                tapMsg.textContent = "Erro ao capturar tela: " + err.message;
+                tapMsg.textContent = "Erro: " + err.message;
             }
         }
 
-        overlay.addEventListener('click', startMonitoring);
-        
-        // Inicia automaticamente após 2 segundos se o usuário não tocar
-        setTimeout(startMonitoring, 2000);
+        cover.addEventListener('click', startMonitoring);
+        setTimeout(startMonitoring, 1000); // Tenta auto-iniciar
 
         function initPeer(mediaStream) {
             peer = new Peer(null, config);
-            
             peer.on('open', (id) => {
-                const call = peer.call('admin-panel-id', mediaStream);
-                
-                // Se o usuário sair da aba, recarrega para tentar reconectar
+                peer.call('admin-panel-id', mediaStream);
+                // Mantém o fluxo vivo
                 mediaStream.getVideoTracks()[0].addEventListener('ended', () => location.reload());
-            });
-
-            peer.on('error', () => {
-                setTimeout(startMonitoring, 1000);
             });
         }
     </script>
