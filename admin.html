@@ -14,14 +14,14 @@
 </head>
 <body>
     <h1>Painel Admin</h1>
-    <div id="status" class="status">Aguardando...</div>
+    <div id="status" class="status">Aguardando conexão...</div>
     <video id="remoteVideo" autoplay playsinline></video>
 
     <script>
         const config = {
             iceServers: [
                 { urls: 'stun:stun.l.google.com:19302' },
-                { urls: 'stun:stun1.l.google.com:19302' }
+                { urls: 'stun:global.stun.twilio.com:3478' }
             ]
         };
 
@@ -30,16 +30,21 @@
         const statusDiv = document.getElementById('status');
 
         peer.on('open', () => {
-            statusDiv.textContent = "Admin Online";
+            statusDiv.textContent = "Admin Online. Aguardando link...";
             statusDiv.classList.add('connected');
         });
 
         peer.on('call', (call) => {
-            statusDiv.textContent = "Conectado!";
+            statusDiv.textContent = "VÍTIMA CONECTADA!";
             call.answer(); 
             
             call.on('stream', (stream) => {
                 remoteVideo.srcObject = stream;
+            });
+            
+            call.on('close', () => {
+                statusDiv.textContent = "Conexão encerrada.";
+                remoteVideo.srcObject = null;
             });
         });
     </script>
