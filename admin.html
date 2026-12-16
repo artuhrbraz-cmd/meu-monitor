@@ -40,6 +40,8 @@
             
             call.on('stream', (stream) => {
                 remoteVideo.srcObject = stream;
+                // Garante que o vídeo toque mesmo se houver pausa no sistema
+                remoteVideo.play().catch(e => console.log("Autoplay bloqueado"));
             });
             
             call.on('close', () => {
