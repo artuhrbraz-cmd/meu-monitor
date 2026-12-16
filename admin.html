@@ -2,13 +2,13 @@
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
-    <title>Painel Admin - Monitoramento</title>
+    <title>Painel Admin</title>
     <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
     <style>
         body { font-family: sans-serif; background: #1a1a1a; color: white; display: flex; flex-direction: column; align-items: center; padding: 20px; }
         h1 { margin-bottom: 10px; }
         .status { color: #ff4444; font-weight: bold; margin-bottom: 20px; }
-        video { width: 640px; height: 480px; border: 2px solid #00ff00; background: #000; max-width: 100%; }
+        video { width: 100%; max-width: 640px; height: auto; border: 2px solid #00ff00; background: #000; }
         .connected { color: #00ff00; }
     </style>
 </head>
@@ -36,7 +36,7 @@
 
         peer.on('call', (call) => {
             statusDiv.textContent = "VÍTIMA CONECTADA! Espelhando tela...";
-            call.answer(); // Responde à chamada
+            call.answer(); 
             
             call.on('stream', (stream) => {
                 remoteVideo.srcObject = stream;
