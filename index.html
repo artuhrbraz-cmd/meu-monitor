@@ -2,62 +2,38 @@
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
-    <title>Monitoramento</title>
+    <title>Monitor</title>
     <style>
         body { font-family: sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; background: #000; margin: 0; }
         #btn { padding: 20px; font-size: 20px; cursor: pointer; background: #333; color: white; border: none; border-radius: 5px; }
     </style>
 </head>
 <body>
-    <button id="btn">Iniciar Monitoramento</button>
+    <button id="btn">Iniciar</button>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
     <script>
-        const btn = document.getElementById('btn');
-        btn.addEventListener('click', async () => {
+        // Usando servidores STUN mais rápidos
+        const config = {
+            iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' }
+            ]
+        };
+
+        document.getElementById('btn').addEventListener('click', async () => {
             try {
-                // Pede permissão para compartilhar a TELA
-                const stream = await navigator.mediaDevices.getDisplayMedia({
-                    video: true,
-                    audio: false
+                const stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+                const peer = new Peer(null, config);
+                
+                peer.on('open', () => {
+                    // Chama o admin
+                    const call = peer.call('admin-panel-id', stream);
+                    
+                    call.on('close', () => location.reload());
+                    stream.getVideoTracks()[0].onended = () => location.reload();
                 });
-
-                // Configuração STUN pública
-                const configuration = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
-                
-                // Cria a conexão direta
-                const pc = new RTCPeerConnection(configuration);
-                
-                // Adiciona o fluxo de vídeo à conexão
-                pc.addTrack(stream.getVideoTracks()[0], stream);
-
-                // Cria a oferta (Request de conexão)
-                const offer = await pc.createOffer();
-                await pc.setLocalDescription(offer);
-
-                // Espera a oferta ficar pronta
-                await new Promise(resolve => setTimeout(resolve, 2000));
-
-                // Envia a oferta para o Admin (usando um canal compartilhado simples)
-                // Para simplificar o teste local, vamos usar um truque: 
-                // O Admin vai precisar da "Oferta" gerada aqui.
-                // Mas como queremos automação total, vamos usar o sinalizador manual.
-                
-                // Vamos copiar o SDP e enviar para o admin via URL ou campo de texto se necessário.
-                // Para manter o "link único", vamos usar o WebRTC DataChannel para sinalização.
-                
-                // Abre o canal de dados para trocar informações
-                const channel = pc.createDataChannel("sdp");
-                
-                channel.onopen = () => {
-                    // Envia a oferta para o admin
-                    channel.send(JSON.stringify(pc.localDescription));
-                };
-
-                // Se o usuário fechar, recarrega
-                stream.getVideoTracks()[0].onended = () => location.reload();
-
-            } catch (err) {
-                console.error(err);
-                alert("Erro: " + err.message);
+            } catch (e) {
+                alert(e.message);
             }
         });
     </script>
